@@ -6,8 +6,8 @@
   .dphead,.dprow,.dpactions,.dpname{display:flex;align-items:center;gap:10px}.dphead,.dprow{justify-content:space-between}.dphead{flex-wrap:wrap}.dpactions{flex-wrap:wrap;justify-content:flex-end}.dpname{gap:6px;min-width:0}
   .dpbox{padding:0 16px;margin-top:9px;background:var(--dsw-alias-settings-card-fill);border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);min-width:0}
   .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:112px}.dp0 .dpinput input{text-align:right;font-variant-numeric:tabular-nums}.dp0 .dpwide{width:min(430px,100%)}.dp0 .dpwide input{width:100%}
-  .dp0 .dpcontrol{box-sizing:border-box;height:36px;padding:0 14px;border:.5px solid transparent;border-radius:var(--dsw-radius-md);background-color:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
-  .dp0 .dpcontrol:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-state-business-primary)}
+  .dp0 .dpcontrol{box-sizing:border-box;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background-color:var(--dsw-alias-bg-module-platform,var(--dsw-alias-bg-layer-1));box-shadow:none;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
+  .dp0 .dpcontrol:focus-within{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}
   .dp0 .dpselector{display:inline-flex;align-items:center;gap:12px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-bg-layer-1));font:inherit;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
   .dp0 .dpchevron{flex:none}
   .dp0 .dpcontrol:has(input:disabled),.dp0 .dpselector:disabled{opacity:.4;cursor:not-allowed}
@@ -340,7 +340,7 @@
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.3')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.4')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
