@@ -6,11 +6,13 @@
   .dphead,.dprow,.dpactions,.dpname{display:flex;align-items:center;gap:10px}.dphead,.dprow{justify-content:space-between}.dphead{flex-wrap:wrap}.dpactions{flex-wrap:wrap;justify-content:flex-end}.dpname{gap:6px;min-width:0}
   .dpbox{padding:0 16px;margin-top:9px;background:var(--dsw-alias-settings-card-fill);border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);min-width:0}
   .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:112px}.dp0 .dpinput input{text-align:right;font-variant-numeric:tabular-nums}.dp0 .dpwide{width:min(430px,100%)}.dp0 .dpwide input{width:100%}
-  .dp0 .dpcontrol{box-sizing:border-box;height:36px;padding:0 14px;border:.5px solid transparent;border-radius:var(--dsw-radius-md);background:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
+  .dp0 .dpcontrol{box-sizing:border-box;height:36px;padding:0 14px;border:.5px solid transparent;border-radius:var(--dsw-radius-md);background-color:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
   .dp0 .dpcontrol:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-state-business-primary)}
-  .dp0 .dpselect{cursor:pointer}.dp0 .dpselect:focus-visible{outline:none}
+  .dp0 .dpselect{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 18px center,right 13px center;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  .dp0 .dpselect option{background-color:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+  .dp0 .dpselect:focus-visible{outline:none}
   .dp0 .dpcontrol:has(input:disabled),.dp0 .dpselect:disabled{opacity:.4;cursor:not-allowed}
-  @media(hover:hover){.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):hover{background:var(--dsw-alias-interactive-bg-hover)}.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):active{background:var(--dsw-alias-interactive-bg-active)}}
+  @media(hover:hover){.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):hover{background-color:var(--dsw-alias-interactive-bg-hover)}.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):active{background-color:var(--dsw-alias-interactive-bg-active)}}
   .dpmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px 0 12px}.dpvalue{font-size:clamp(16px,2.1vw,22px);font-weight:550;letter-spacing:-.4px;margin-top:4px;line-height:1.3}
   .dpbar{height:6px;display:flex;overflow:hidden;border-radius:20px;gap:2px;background:var(--dsw-alias-interactive-bg-hover)}.dpbar i{display:block;border-radius:20px}.dplegend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0 14px;color:var(--dsw-alias-label-secondary);font-size:12px}.dplegend i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px}
   .dp0 .dpwarn,.dppill.dpwarn{color:var(--dsw-alias-state-warn-label)}.dp0 .dperr{color:var(--dsw-alias-state-error-primary)}.dpalert{font-size:13px;line-height:20px;align-items:flex-start;justify-content:flex-start;gap:8px;padding:11px 0}.dpalert svg{flex-shrink:0;margin-top:2px}.dpalert time{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;white-space:nowrap}
@@ -301,7 +303,7 @@
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.1')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.2')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
