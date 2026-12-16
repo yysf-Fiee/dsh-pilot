@@ -1,10 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Pilot } from '../index.js'
-import { measure, peak, defaults, settings, Queue } from '../core.js'
+import {
+  measure,
+  peak,
+  defaults,
+  settings,
+  Queue,
+  PRICE_SOURCE,
+  parsePriceMarkdown,
+  validPriceBook,
+  canonicalPriceModel,
+  price,
+  multiplierMap,
+} from '../core.js'
 const fixed = () => Date.parse('2026-12-16T02:00:00Z')
 const lab = () => new Pilot(null, fixed)
 const child = (p, id, parentSessionId = 'root') => p.start({ id, runId: id, local: true, parentSessionId })
@@ -14,6 +26,16 @@ const events = [
   { type: 'usage', usage },
   { type: 'finish', reason: { kind: 'stop' } },
 ]
+const priceMarkdown = [
+  '| 模型 | 模型 | 模型 | deepseek-flash(1) | deepseek-v4-pro |',
+  '| --- | --- | --- | --- | --- |',
+  '| 价格(2) | 百万tokens输入 / （缓存命中） | 空闲时段 | 0.02元 | 0.15元 |',
+  '| 价格(2) | 百万tokens输入 / （缓存命中） | 高峰时段 | 0.04元 | 0.30元 |',
+  '| 价格(2) | 百万tokens输入 / （缓存未命中） | 空闲时段 | 1元 | 4.5元 |',
+  '| 价格(2) | 百万tokens输入 / （缓存未命中） | 高峰时段 | 2元 | 9.0元 |',
+  '| 价格(2) | 百万tokens输出 | 空闲时段 | 4元 | 13.5元 |',
+  '| 价格(2) | 百万tokens输出 | 高峰时段 | 8元 | 27.0元 |',
+].join('\n')
 async function call(p, id = 'root', stream = () => events, signal) {
   return Array.fromAsync(p.stream({ ...opts(id), signal }, stream))
 }
@@ -225,11 +247,90 @@ test('损坏的记录不会覆盖原文件或恢复部分预算配置', async ()
   p.dispose()
   assert.equal(readFileSync(file, 'utf8'), raw)
 })
+test('解析官方中文价目表并识别 DeepSeek Flash / Pro 别名', () => {
+  const book = parsePriceMarkdown(priceMarkdown)
+  assert.ok(validPriceBook({ ...book, fetchedAt: fixed() }))
+  assert.deepEqual(book.models['deepseek-flash'], {
+    off: { read: 0.02, miss: 1, out: 4 },
+    peak: { read: 0.04, miss: 2, out: 8 },
+  })
+  assert.deepEqual(book.models['deepseek-v4-pro'].peak, { read: 0.3, miss: 9, out: 27 })
+  assert.equal(canonicalPriceModel('deepseek-v4.1-flash-1214', book), 'deepseek-flash')
+  assert.equal(canonicalPriceModel('DeepSeek-V4-Pro-0813', book), 'deepseek-v4-pro')
+  assert.equal(canonicalPriceModel('deepseek-v4-flash-vision-exp', book), 'deepseek-flash')
+  assert.equal(canonicalPriceModel('qwen-max', book), null)
+  assert.equal(canonicalPriceModel('deepseek-flash-pro', book), null)
+  assert.throws(() => parsePriceMarkdown('not a price table'))
+  assert.throws(() => parsePriceMarkdown(priceMarkdown.replace('0.02元', '$0.02')))
+})
+test('渠道倍率校验、计价与官方别名映射', () => {
+  assert.equal(settings({ multipliers: ' qwenbailian=0.8 ' }).multipliers, 'qwenbailian=0.8')
+  assert.equal(multiplierMap('qwenbailian=0.8, official=1').get('qwenbailian'), 0.8)
+  assert.throws(() => settings({ multipliers: 'qwenbailian:0.8' }))
+  assert.throws(() => settings({ multipliers: 'qwenbailian=-1' }))
+  assert.throws(() => settings({ multipliers: 'qwenbailian=1001' }))
+  const rates = price('deepseek-v4.1-flash-1214', false, parsePriceMarkdown(priceMarkdown), 0.8)
+  assert.ok(Math.abs(rates[0] - 0.0000008) < 1e-12)
+  assert.ok(Math.abs(rates[1] - 0.000000016) < 1e-12)
+  assert.ok(Math.abs(measure(usage, 'deepseek-v4.1-flash-1214', false, rates).cost - 0.01264) < 1e-9)
+})
+test('自动联网更新价目、按渠道倍率计费并持久化缓存', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'pilot-price-'))
+  let fetchCalls = 0
+  const fetchPrices = async (url, init) => {
+    fetchCalls++
+    assert.equal(url, PRICE_SOURCE)
+    assert.ok(init.signal)
+    return new Response(priceMarkdown, { status: 200, headers: { 'content-type': 'text/markdown' } })
+  }
+  const p = new Pilot(folder, fixed, { fetch: fetchPrices })
+  assert.equal(p.snapshot().pricing.fetchedAt, 0)
+  assert.equal(await p.refreshPrices(), true)
+  assert.equal(fetchCalls, 1)
+  assert.equal(p.snapshot().pricing.fetchedAt, fixed())
+  assert.equal(p.snapshot().pricing.error, '')
+  assert.ok(p.snapshot().pricing.models.includes('deepseek-flash'))
+  assert.ok(existsSync(join(folder, 'prices-v1.json')))
+  p.configure({ multipliers: 'qwenbailian=0.8', period: 'off' })
+  await Array.fromAsync(
+    p.stream({ sessionId: 'root', provider: 'qwenbailian', model: 'deepseek-v4.1-flash-1214' }, () => events),
+  )
+  const d = p.snapshot('root')
+  assert.ok(Math.abs(d.session.cost - 0.01264) < 1e-9)
+  assert.equal(d.session.unknown, 0)
+  assert.equal(d.recent[0].provider, 'qwenbailian')
+  assert.ok(Math.abs(d.reference[0] - 0.8e-6) < 1e-12)
+  p.dispose()
+  const restored = new Pilot(folder, fixed)
+  assert.equal(restored.snapshot().pricing.fetchedAt, fixed())
+  assert.equal(restored.multipliers.get('qwenbailian'), 0.8)
+  restored.dispose()
+})
+test('价目更新失败继续使用上次成功价目并记录错误', async () => {
+  let offline = false
+  const p = new Pilot(null, fixed, {
+    fetch: async () => {
+      if (offline) throw Error('offline')
+      return new Response(priceMarkdown, { status: 200 })
+    },
+  })
+  assert.equal(await p.refreshPrices(), true)
+  const before = p.snapshot().pricing.fetchedAt
+  offline = true
+  assert.equal(await p.refreshPrices(), false)
+  const pricing = p.snapshot().pricing
+  assert.equal(pricing.fetchedAt, before)
+  assert.equal(pricing.refreshing, false)
+  assert.match(pricing.error, /offline/)
+  assert.match(pricing.error, /上次成功的价目/)
+  p.dispose()
+})
 test('设置接口校验类型、大小和数值，预算错误终止重试，其他错误继续传递', async () => {
   const { apply } = await import('../index.js')
   const home = mkdtempSync(join(tmpdir(), 'pilot-route-'))
   let handler, close
   const hooks = {}
+  let fetchCalls = 0
   apply({
     get: () => ({ home, name: 'lab' }),
     effect: (f) => {
@@ -244,6 +345,13 @@ test('设置接口校验类型、大小和数值，预算错误终止重试，�
           handler = r.fetch
         },
       },
+    },
+  }, undefined, {
+    autoRefresh: false,
+    fetch: async (url) => {
+      fetchCalls++
+      assert.equal(url, PRICE_SOURCE)
+      return new Response(priceMarkdown, { status: 200 })
     },
   })
   const post = (body, content = 'application/json') =>
@@ -260,9 +368,50 @@ test('设置接口校验类型、大小和数值，预算错误终止重试，�
   assert.equal((await post('{"parallel":0}')).status, 400)
   const resp = await post('{"budget":1.2}')
   assert.equal((await resp.json()).cfg.budget, 1.2)
+  const refreshed = await handler(
+    new Request('http://localhost/api/dsh-pilot?refresh=1', {
+      method: 'POST',
+      body: '{}',
+      headers: { 'content-type': 'application/json' },
+    }),
+  )
+  assert.equal(refreshed.status, 200)
+  const live = await refreshed.json()
+  assert.ok(live.pricing.fetchedAt > 0)
+  assert.equal(live.pricing.error, '')
+  assert.equal(fetchCalls, 1)
   let passed = 0
   for (const code of ['PILOT_BUDGET', 'OTHER'])
     await hooks['agent/request-error']({ failure: { code } }, () => passed++)
   assert.equal(passed, 1)
+  close()
+})
+test('启用插件时自动联网刷新价目', async () => {
+  const { apply } = await import('../index.js')
+  const home = mkdtempSync(join(tmpdir(), 'pilot-auto-price-'))
+  let handler, close, fetchCalls = 0
+  apply(
+    {
+      get: () => ({ home, name: 'lab' }),
+      effect: (f) => {
+        close = f()
+      },
+      on: () => {},
+      connection: { fetch: { register: (r) => { handler = r.fetch } } },
+    },
+    undefined,
+    {
+      fetch: async (url) => {
+        assert.equal(url, PRICE_SOURCE)
+        fetchCalls++
+        return new Response(priceMarkdown, { status: 200 })
+      },
+    },
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(fetchCalls, 1)
+  const d = await (await handler(new Request('http://localhost/api/dsh-pilot'))).json()
+  assert.ok(d.pricing.fetchedAt > 0)
+  assert.equal(d.pricing.error, '')
   close()
 })

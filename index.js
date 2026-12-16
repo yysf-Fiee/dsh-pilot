@@ -2,9 +2,24 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { defaults, settings, Queue, measure, peak, price, day } from './core.js'
+import {
+  defaults,
+  settings,
+  Queue,
+  measure,
+  peak,
+  price,
+  day,
+  PRICE_SOURCE,
+  PRICE_REFRESH_MS,
+  builtinPriceBook,
+  validPriceBook,
+  parsePriceMarkdown,
+  multiplierMap,
+} from './core.js'
 export const name = 'dsh-pilot'
 export const inject = ['connection', 'llm']
+const VERSION = '0.2.0'
 const hash = (v) => createHash('sha256').update(String(v)).digest('hex').slice(0, 24)
 const blank = () => ({ calls: 0, miss: 0, read: 0, write: 0, out: 0, cost: 0, unknown: 0 })
 function add(t, m, purpose) {
@@ -23,8 +38,9 @@ const stop = (code, message) => ({
 })
 const num = (n) => n.toLocaleString('zh-CN')
 export class Pilot {
-  constructor(folder, now = Date.now) {
+  constructor(folder, now = Date.now, options = {}) {
     this.now = now
+    this.fetchImpl = options.fetch || globalThis.fetch
     this.roots = new Map()
     this.children = new Map()
     this.chains = new Map()
@@ -35,8 +51,16 @@ export class Pilot {
     this.recent = []
     this.fault = ''
     this.closed = false
+    this.priceBook = builtinPriceBook()
+    this.priceCheckedAt = 0
+    this.priceError = ''
+    this.priceRefreshing = false
+    this.priceTask = null
+    this.priceAbort = null
+    this.multipliers = new Map()
     if (!folder) return
     this.file = join(folder, 'pilot-v1.json')
+    this.priceFile = join(folder, 'prices-v1.json')
     try {
       mkdirSync(folder, { recursive: true })
       if (existsSync(this.file)) {
@@ -68,6 +92,79 @@ export class Pilot {
       this.fault = '本地记录无法读取，已保留原文件。当前仅在内存中统计。'
       this.file = null
     }
+    this.multipliers = multiplierMap(this.cfg.multipliers)
+    this.loadPriceCache()
+  }
+  loadPriceCache() {
+    if (!this.priceFile || !existsSync(this.priceFile)) return
+    try {
+      const data = JSON.parse(readFileSync(this.priceFile, 'utf8'))
+      if (!validPriceBook(data)) throw Error('invalid')
+      this.priceBook = { ...data, source: PRICE_SOURCE }
+      this.priceCheckedAt = data.fetchedAt
+    } catch {
+      this.priceError = '本地价目缓存无法读取，当前使用内置备用价目。'
+    }
+  }
+  savePriceCache() {
+    if (!this.priceFile) return
+    try {
+      const tmp = this.priceFile + '.' + process.pid + '.tmp'
+      writeFileSync(tmp, JSON.stringify(this.priceBook), { mode: 0o600 })
+      renameSync(tmp, this.priceFile)
+    } catch {
+      this.priceError = '实时价目已更新，但本地缓存写入失败，重启后需要重新联网获取。'
+    }
+  }
+  rateFor(model, provider, high) {
+    return price(model, high, this.priceBook, this.multipliers.get(String(provider || '')) ?? 1)
+  }
+  async refreshPrices() {
+    if (this.closed) return false
+    if (this.priceTask) return this.priceTask
+    if (typeof this.fetchImpl !== 'function') {
+      this.priceCheckedAt = this.now()
+      this.priceError = '当前运行环境不支持自动联网更新，继续使用现有价目。'
+      return false
+    }
+    this.priceRefreshing = true
+    this.priceTask = (async () => {
+      const controller = new AbortController()
+      this.priceAbort = controller
+      const timeout = setTimeout(() => controller.abort(), 15000)
+      timeout.unref?.()
+      try {
+        const response = await this.fetchImpl(PRICE_SOURCE, {
+          method: 'GET',
+          headers: { accept: 'text/markdown', 'user-agent': `dsh-pilot/${VERSION}` },
+          signal: controller.signal,
+          redirect: 'follow',
+        })
+        if (!response.ok) throw Error(`HTTP ${response.status}`)
+        const book = parsePriceMarkdown(await response.text())
+        book.fetchedAt = this.now()
+        if (!validPriceBook(book)) throw Error('价目结构校验失败')
+        if (this.closed) return false
+        this.priceBook = book
+        this.priceCheckedAt = book.fetchedAt
+        this.priceError = ''
+        this.savePriceCache()
+        return true
+      } catch (error) {
+        if (this.closed) return false
+        this.priceCheckedAt = this.now()
+        const detail = String(error?.message || '网络错误').slice(0, 160)
+        const basis = this.priceBook.fetchedAt ? '上次成功的价目' : '内置备用价目'
+        this.priceError = `自动更新失败：${detail}。继续使用${basis}。`
+        return false
+      } finally {
+        clearTimeout(timeout)
+        if (this.priceAbort === controller) this.priceAbort = null
+        this.priceRefreshing = false
+        this.priceTask = null
+      }
+    })()
+    return this.priceTask
   }
   flush() {
     clearTimeout(this.timer)
@@ -118,7 +215,7 @@ export class Pilot {
     const n = g.kids.size
     if (n >= 2 && g.last?.input >= this.cfg.context) {
       const worst = n * g.last.input,
-        rate = price(g.last.model, peak(this.now(), this.cfg))
+        rate = this.rateFor(g.last.model, g.last.provider, peak(this.now(), this.cfg))
       this.warn(
         g,
         'parallel',
@@ -183,14 +280,16 @@ export class Pilot {
       return
     }
     const high = peak(at, cfg),
-      m = measure(usage, opt.model, high),
+      m = measure(usage, opt.model, high, this.rateFor(opt.model, opt.provider, high)),
       model = String(opt.model).slice(0, 90),
+      provider = String(opt.provider || '').slice(0, 64),
       date = day(at)
     add((this.days[date] ??= blank()), m, opt.purpose)
     add(g.t, m, opt.purpose)
     g.t.at = now
     this.saved[g.key] = g.t
-    if (!child && !opt.purpose) g.last = g.t.last = { model, input: m.input, ratio: m.ratio }
+    if (!child && !opt.purpose)
+      g.last = g.t.last = { model, provider, input: m.input, ratio: m.ratio }
     if (child && !opt.purpose) {
       g.sample = failed ? null : m.ratio
       if (cfg.adaptive) g.q.set(!failed && m.ratio !== null && m.ratio * 100 >= cfg.hit ? cfg.parallel : 1)
@@ -217,6 +316,7 @@ export class Pilot {
       at,
       root: g.key,
       model,
+      provider,
       child,
       high,
       aux: !!opt.purpose,
@@ -294,6 +394,7 @@ export class Pilot {
   }
   configure(raw) {
     this.cfg = settings(raw)
+    this.multipliers = multiplierMap(this.cfg.multipliers)
     for (const g of this.roots.values())
       g.q.set(!this.cfg.adaptive ? Infinity : g.sample * 100 >= this.cfg.hit ? this.cfg.parallel : 1)
     this.flush()
@@ -305,8 +406,9 @@ export class Pilot {
     const matches = (r) => !id || r.root === k
     const groups = id ? (g ? [g] : []) : [...this.roots.values()]
     const total = (fn) => groups.reduce((n, r) => n + fn(r), 0)
+    const last = (g?.t ?? this.saved[k])?.last
     return {
-      reference: price((g?.t ?? this.saved[k])?.last?.model, peak(now, this.cfg)),
+      reference: this.rateFor(last?.model, last?.provider, peak(now, this.cfg)),
       cfg: this.cfg,
       day: day(now),
       today: this.days[day(now)] ?? blank(),
@@ -319,6 +421,14 @@ export class Pilot {
       recent: this.recent.filter(matches).slice(0, 15),
       alerts: this.alerts.filter(matches).slice(0, 8),
       fault: this.fault,
+      pricing: {
+        source: PRICE_SOURCE,
+        fetchedAt: this.priceBook.fetchedAt,
+        checkedAt: this.priceCheckedAt,
+        refreshing: this.priceRefreshing,
+        error: this.priceError,
+        models: Object.keys(this.priceBook.models),
+      },
       now,
     }
   }
@@ -331,20 +441,26 @@ export class Pilot {
   }
   dispose() {
     this.closed = true
+    this.priceAbort?.abort()
     for (const g of this.roots.values()) g.q.close()
     this.flush()
   }
 }
-export function apply(ctx) {
+export function apply(ctx, _config, options = {}) {
   const profile = ctx.get('profileContext')
   const home = profile?.home || process.env.DSH_HOME?.trim() || join(homedir(), '.dsh')
   const pilot = new Pilot(
     join(home, 'plugins-data', 'dsh-pilot', (profile?.name || 'desktop').replace(/[^a-zA-Z0-9_-]/g, '_')),
+    Date.now,
+    options,
   )
   ctx.effect(() => {
     const timer = setInterval(() => pilot.sweep(), 300000).unref()
+    const priceTimer = setInterval(() => void pilot.refreshPrices(), PRICE_REFRESH_MS).unref()
+    if (options.autoRefresh !== false) void pilot.refreshPrices()
     return () => {
       clearInterval(timer)
+      clearInterval(priceTimer)
       pilot.dispose()
     }
   }, 'dsh-pilot lifecycle')
@@ -377,6 +493,11 @@ export function apply(ctx) {
         if (request.method === 'POST') {
           if (!request.headers.get('content-type')?.startsWith('application/json'))
             return new Response(null, { status: 415 })
+          if (new URL(request.url).searchParams.get('refresh') === '1') {
+            await request.arrayBuffer()
+            await pilot.refreshPrices()
+            return Response.json(pilot.snapshot(id), { headers: { 'cache-control': 'no-store' } })
+          }
           const raw = await request.text()
           if (raw.length > 4096) return new Response(null, { status: 413 })
           pilot.configure(JSON.parse(raw))

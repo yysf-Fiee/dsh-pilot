@@ -1,6 +1,6 @@
 {
   "name": "dsh-pilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "UNLICENSED",
   "files": [
     "index.js",
@@ -11,7 +11,7 @@
     "test",
     "README.md"
   ],
-  "description": "DSH Pilot · 智能成本管家，支持子智能体并发调节、成本预警与会话预算。",
+  "description": "DSH Pilot · 智能成本管家，支持官方实时价目、子智能体并发调节、成本预警与会话预算。",
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",

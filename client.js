@@ -5,7 +5,7 @@
   .dp0 small,.dpdim{display:block;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:19px;font-weight:400}.dp0 small{margin-top:3px}
   .dphead,.dprow,.dpactions,.dpname{display:flex;align-items:center;gap:10px}.dphead,.dprow{justify-content:space-between}.dphead{flex-wrap:wrap}.dpactions{flex-wrap:wrap;justify-content:flex-end}.dpname{gap:6px;min-width:0}
   .dpbox{padding:0 16px;margin-top:9px;background:var(--dsw-alias-settings-card-fill);border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);min-width:0}
-  .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:100px}.dp0 .dpinput input{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+  .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:100px}.dp0 .dpinput input{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}.dp0 .dpwide{width:min(430px,100%)}.dp0 .dpwide input{width:100%}
   .dpmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px 0 12px}.dpvalue{font-size:clamp(16px,2.1vw,22px);font-weight:550;letter-spacing:-.4px;margin-top:4px;line-height:1.3}
   .dpbar{height:6px;display:flex;overflow:hidden;border-radius:20px;gap:2px;background:var(--dsw-alias-interactive-bg-hover)}.dpbar i{display:block;border-radius:20px}.dplegend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0 14px;color:var(--dsw-alias-label-secondary);font-size:12px}.dplegend i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px}
   .dp0 .dpwarn,.dppill.dpwarn{color:var(--dsw-alias-state-warn-label)}.dp0 .dperr{color:var(--dsw-alias-state-error-primary)}.dpalert{font-size:13px;line-height:20px;align-items:flex-start;justify-content:flex-start;gap:8px;padding:11px 0}.dpalert svg{flex-shrink:0;margin-top:2px}.dpalert time{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;white-space:nowrap}
@@ -33,26 +33,32 @@
       const money = (x) =>
         x === null ? '未定价' : x > 0 && x < 0.0001 ? '<¥0.0001' : '¥' + x.toFixed(x < 1 ? 4 : 2)
       const clock = (t) => new Date(t + 28800000).toISOString().slice(11, 16)
+      const stamp = (t) => new Date(t + 28800000).toISOString().slice(0, 16).replace('T', ' ')
       const cost = (t) =>
         !t.calls ? '—' : t.unknown === t.calls ? '未定价' : money(t.cost) + (t.unknown ? ' +' : '')
-      const endpoint = (id) => 'api/dsh-pilot' + (id ? '?session=' + encodeURIComponent(id) : '')
+      const endpoint = (id, refresh) => {
+        const q = []
+        if (id) q.push('session=' + encodeURIComponent(id))
+        if (refresh) q.push('refresh=1')
+        return 'api/dsh-pilot' + (q.length ? '?' + q.join('&') : '')
+      }
       function usePilot(id) {
         const [data, set] = useState(null),
           [error, fail] = useState(''),
           seq = useRef(0),
           pending = useRef(false)
-        async function read(cfg) {
+        async function read(cfg, refresh = false) {
           const token = ++seq.current
           pending.current = true
           try {
-            const r = await fetch(endpoint(id), {
+            const r = await fetch(endpoint(id, refresh), {
               cache: 'no-store',
               signal: AbortSignal.timeout(9000),
-              ...(cfg
+              ...(cfg || refresh
                 ? {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify(cfg),
+                    body: JSON.stringify(cfg || {}),
                   }
                 : {}),
             })
@@ -228,7 +234,7 @@
                   h(
                     'small',
                     null,
-                    `${clock(m.at)} · ${m.title ? '会话标题' : m.aux ? '辅助请求' : m.child ? '子智能体' : '主会话'} · ${m.high ? '高峰' : '空闲'} · 输入 ${n(m.input)} · 输出 ${n(m.out)}`,
+                    `${m.provider ? m.provider + ' · ' : ''}${clock(m.at)} · ${m.title ? '会话标题' : m.aux ? '辅助请求' : m.child ? '子智能体' : '主会话'} · ${m.high ? '高峰' : '空闲'} · 输入 ${n(m.input)} · 输出 ${n(m.out)}`,
                   ),
                 ),
                 h(
@@ -246,6 +252,7 @@
         const [d, error, read] = usePilot(''),
           [edit, set] = useState(null),
           [saving, busy] = useState(false),
+          [syncing, busySync] = useState(false),
           [note, message] = useState('')
         if (!d) return cls('dp0', error || '正在读取成本记录…')
         const c = edit || d.cfg
@@ -279,13 +286,42 @@
             message(result.fault || '已保存')
           } else message('保存失败，请检查配置')
         }
+        const refreshPrices = async () => {
+          if (syncing || saving) return
+          busySync(true)
+          await read(null, true)
+          busySync(false)
+        }
+        const p = d.pricing || {}
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.1.0')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.0')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
+          group(
+            '实时价目',
+            null,
+            row(
+              p.fetchedAt ? `官方价目更新于 ${stamp(p.fetchedAt)}` : '当前使用内置备用价目',
+              p.error
+                ? h('span', { className: 'dperr' }, p.error)
+                : p.refreshing || syncing
+                  ? '正在从 DeepSeek 官方文档检查最新价目…'
+                  : '启动时和每小时自动检查。只影响之后的新请求，历史费用保留原始估算。',
+              h(
+                Button,
+                {
+                  size: 'sm',
+                  type: 'button',
+                  disabled: saving || syncing || p.refreshing,
+                  onClick: refreshPrices,
+                },
+                syncing || p.refreshing ? '更新中…' : '立即检查',
+              ),
+            ),
+          ),
           group(
             '子智能体调度',
             null,
@@ -352,11 +388,23 @@
                   onChange: (e) => change('holidays', e.target.value),
                 }),
               ),
+            row(
+              '渠道倍率',
+              '中转站按官方实时价估算时使用。格式：渠道=倍率；1 为官方价，0.8 为八折，多个用逗号分隔。',
+              h(Input, {
+                className: 'dpwide',
+                'aria-label': '渠道倍率',
+                placeholder: '例如 qwenbailian=0.8',
+                value: c.multipliers,
+                disabled: saving,
+                onChange: (e) => change('multipliers', e.target.value),
+              }),
+            ),
           ),
           h(History, { d }),
           cls(
             'dpdim',
-            '按 2026 年 12 月 16 日的 DeepSeek API 刊例价估算，包含 Flash 和 V4 Pro。其他供应商同名模型也按此参考价计算。未定价和未返回用量的请求无法纳入费用预算。实际扣费以供应商账单为准。',
+            '按 DeepSeek 官方中文价目自动估算，包含 Flash 和 V4 Pro；DeepSeek 系列的 Flash / Pro 别名会自动识别，中转站按渠道倍率估算。未定价和未返回用量的请求无法纳入费用预算，实际扣费以供应商账单为准。',
           ),
           (edit || note) &&
             cls(
