@@ -109,6 +109,26 @@
       function row(title, hint, field) {
         return cls('dprow', h('div', null, title, hint && h('small', null, hint)), field)
       }
+      function CostCoin({ size = 14, className }) {
+        return h(
+          'svg',
+          {
+            width: size,
+            height: size,
+            viewBox: '0 0 16 16',
+            fill: 'none',
+            stroke: 'currentColor',
+            strokeWidth: 1.15,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+            className,
+            'aria-hidden': true,
+            'data-icon': 'dsh-pilot-cost-coin',
+          },
+          h('circle', { cx: 8, cy: 8, r: 6.25 }),
+          h('path', { d: 'M5.25 4.95 8 8.15l2.75-3.2M8 8.15v3.9M5.4 8.75h5.2M5.4 10.35h5.2' }),
+        )
+      }
       function PeriodSelect({ value, onChange, disabled }) {
         const [open, setOpen] = useState(false)
         const current = periodOptions.find((item) => item.id === value) || periodOptions[0]
@@ -340,7 +360,7 @@
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.4')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.5')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
@@ -494,7 +514,7 @@
               'aria-label': '智能成本管家 · 当前会话',
               onClick: () => show(true),
             },
-            h(urgent ? Warning : Gauge, { size: 14 }),
+            h(urgent ? Warning : CostCoin, { size: 14 }),
             d.queued
               ? `排队 ${d.queued}`
               : d.session.calls
