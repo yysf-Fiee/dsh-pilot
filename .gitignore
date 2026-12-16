@@ -1,0 +1,17 @@
+# Dependencies and local build output
+node_modules/
+coverage/
+
+# Local logs and environment files
+*.log
+.env
+.env.*
+
+# Local DSH runtime data
+.dsh/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
