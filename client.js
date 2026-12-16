@@ -5,14 +5,19 @@
   .dp0 small,.dpdim{display:block;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:19px;font-weight:400}.dp0 small{margin-top:3px}
   .dphead,.dprow,.dpactions,.dpname{display:flex;align-items:center;gap:10px}.dphead,.dprow{justify-content:space-between}.dphead{flex-wrap:wrap}.dpactions{flex-wrap:wrap;justify-content:flex-end}.dpname{gap:6px;min-width:0}
   .dpbox{padding:0 16px;margin-top:9px;background:var(--dsw-alias-settings-card-fill);border:.5px solid var(--dsw-alias-settings-card-stroke);border-radius:var(--dsw-radius-xl);min-width:0}
-  .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:100px}.dp0 .dpinput input{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}.dp0 .dpwide{width:min(430px,100%)}.dp0 .dpwide input{width:100%}
+  .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:112px}.dp0 .dpinput input{text-align:right;font-variant-numeric:tabular-nums}.dp0 .dpwide{width:min(430px,100%)}.dp0 .dpwide input{width:100%}
+  .dp0 .dpcontrol{box-sizing:border-box;height:36px;padding:0 14px;border:.5px solid transparent;border-radius:var(--dsw-radius-md);background:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
+  .dp0 .dpcontrol:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-state-business-primary)}
+  .dp0 .dpselect{cursor:pointer}.dp0 .dpselect:focus-visible{outline:none}
+  .dp0 .dpcontrol:has(input:disabled),.dp0 .dpselect:disabled{opacity:.4;cursor:not-allowed}
+  @media(hover:hover){.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):hover{background:var(--dsw-alias-interactive-bg-hover)}.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):active{background:var(--dsw-alias-interactive-bg-active)}}
   .dpmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px 0 12px}.dpvalue{font-size:clamp(16px,2.1vw,22px);font-weight:550;letter-spacing:-.4px;margin-top:4px;line-height:1.3}
   .dpbar{height:6px;display:flex;overflow:hidden;border-radius:20px;gap:2px;background:var(--dsw-alias-interactive-bg-hover)}.dpbar i{display:block;border-radius:20px}.dplegend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0 14px;color:var(--dsw-alias-label-secondary);font-size:12px}.dplegend i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px}
   .dp0 .dpwarn,.dppill.dpwarn{color:var(--dsw-alias-state-warn-label)}.dp0 .dperr{color:var(--dsw-alias-state-error-primary)}.dpalert{font-size:13px;line-height:20px;align-items:flex-start;justify-content:flex-start;gap:8px;padding:11px 0}.dpalert svg{flex-shrink:0;margin-top:2px}.dpalert time{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;white-space:nowrap}
-  .dp0 details>summary{cursor:pointer;font-size:13px;font-weight:500}.dp0 details[open]>summary{margin-bottom:10px}.dp0 select{color:inherit;font:inherit;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l4);padding:6px 8px;border-radius:var(--dsw-radius-md)}
+  .dp0 details>summary{cursor:pointer;font-size:13px;font-weight:500}.dp0 details[open]>summary{margin-bottom:10px}
   .dpsticky{position:sticky;bottom:0;padding:12px 0;z-index:1;background:var(--dsw-alias-settings-card-fill);border-top:.5px solid var(--dsw-alias-border-l2)}.dp0 .dpdates{width:100%;margin:10px 0 16px;box-sizing:border-box}.dppill{display:inline-flex;align-items:center;gap:5px;line-height:20px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;font-size:12px;padding:1px 8px;background:transparent;cursor:pointer;border:none;border-radius:var(--dsw-radius-sm)}.dppill:hover{background:var(--dsw-alias-interactive-bg-hover)}
   .dpmodal[role=dialog]{width:min(560px,100%);max-height:100%;padding-bottom:8px}.dpmodal .dpscroll{overflow:auto;min-height:0}.dpmodal .dp0{padding-top:0;gap:18px}.dp0 .dpmini{font-size:12px;margin:12px 0}.dp0 .dpok{color:var(--dsw-alias-state-success-primary)}
-  @media(max-width:540px){.dp0 .dpbox{padding:0 11px}.dp0 .dpmetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dprow{flex-wrap:wrap}.dp0 .dpalert{flex-wrap:nowrap}.dp0 .dpalert time{display:none}.dp0 .dpinput{width:88px}.dp0 .dpname{flex-wrap:wrap}}
+  @media(max-width:540px){.dp0 .dpbox{padding:0 11px}.dp0 .dpmetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dprow{flex-wrap:wrap}.dp0 .dpalert{flex-wrap:nowrap}.dp0 .dpalert time{display:none}.dp0 .dpinput{width:96px}.dp0 .dpname{flex-wrap:wrap}}
   `
   // DSH 0.3.0-rc.2 browser module. React and all interactive atoms come from the host.
   window.__ModuleLoader__.load({
@@ -206,7 +211,7 @@
               type: 'number',
               min: 1,
               max: 32,
-              className: 'dpinput',
+              className: 'dpinput dpcontrol',
               'aria-label': '计划启动的子智能体',
               value: count,
               onChange: (e) => change(Math.max(1, Math.min(32, Math.round(Number(e.target.value) || 1)))),
@@ -266,7 +271,7 @@
           h(Input, {
             type: 'number',
             'aria-label': label,
-            className: 'dpinput',
+            className: 'dpinput dpcontrol',
             min,
             max,
             step,
@@ -296,7 +301,7 @@
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.0')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.1')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
@@ -366,6 +371,7 @@
                 'select',
                 {
                   'aria-label': '计价时段',
+                  className: 'dpcontrol dpselect',
                   value: c.period,
                   onChange: (e) => change('period', e.target.value),
                 },
@@ -381,7 +387,7 @@
                 '额外空闲日期',
                 h('small', null, '法定节假日需手动填写。多个日期用逗号分隔，例如 2027-01-01。'),
                 h(Input, {
-                  className: 'dpdates',
+                  className: 'dpdates dpcontrol',
                   'aria-label': '额外空闲日期',
                   placeholder: 'YYYY-MM-DD',
                   value: c.holidays,
@@ -392,7 +398,7 @@
               '渠道倍率',
               '中转站按官方实时价估算时使用。格式：渠道=倍率；1 为官方价，0.8 为八折，多个用逗号分隔。',
               h(Input, {
-                className: 'dpwide',
+                className: 'dpwide dpcontrol',
                 'aria-label': '渠道倍率',
                 placeholder: '例如 qwenbailian=0.8',
                 value: c.multipliers,
