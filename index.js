@@ -19,7 +19,7 @@ import {
 } from './core.js'
 export const name = 'dsh-pilot'
 export const inject = ['connection', 'llm']
-const VERSION = '0.2.5'
+const VERSION = '0.2.6'
 const hash = (v) => createHash('sha256').update(String(v)).digest('hex').slice(0, 24)
 const blank = () => ({ calls: 0, miss: 0, read: 0, write: 0, out: 0, cost: 0, unknown: 0 })
 function add(t, m, purpose) {

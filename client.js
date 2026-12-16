@@ -18,20 +18,31 @@
   .dp0 .dpwarn,.dppill.dpwarn{color:var(--dsw-alias-state-warn-label)}.dp0 .dperr{color:var(--dsw-alias-state-error-primary)}.dpalert{font-size:13px;line-height:20px;align-items:flex-start;justify-content:flex-start;gap:8px;padding:11px 0}.dpalert svg{flex-shrink:0;margin-top:2px}.dpalert time{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;white-space:nowrap}
   .dp0 details>summary{cursor:pointer;font-size:13px;font-weight:500}.dp0 details[open]>summary{margin-bottom:10px}
   .dpsticky{position:sticky;bottom:0;padding:12px 0;z-index:1;background:var(--dsw-alias-settings-card-fill);border-top:.5px solid var(--dsw-alias-border-l2)}.dp0 .dpdates{width:100%;margin:10px 0 16px;box-sizing:border-box}.dppill{display:inline-flex;align-items:center;gap:5px;line-height:20px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;font-size:12px;padding:1px 8px;background:transparent;cursor:pointer;border:none;border-radius:var(--dsw-radius-sm)}.dppill:hover{background:var(--dsw-alias-interactive-bg-hover)}
-  .dpmodal[role=dialog]{width:min(560px,100%);max-height:100%;padding-bottom:8px}.dpmodal .dpscroll{overflow:auto;min-height:0}.dpmodal .dp0{padding-top:0;gap:18px}.dp0 .dpmini{font-size:12px;margin:12px 0}.dp0 .dpok{color:var(--dsw-alias-state-success-primary)}
+  .dppanel{position:fixed;z-index:1100;box-sizing:border-box;width:min(420px,calc(100vw - 24px));min-width:0;max-width:min(440px,calc(100vw - 24px));padding:16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:default;max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:calc(anchor(top) + 8px);left:anchor(left);right:12px;position-try-fallbacks:--dsh-pilot-cost-window,--dsh-pilot-cost-opposite,--dsh-pilot-cost-wide-opposite,--dsh-pilot-cost-tall,--dsh-pilot-cost-viewport;align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0}
+  .dppanel .dp0{width:100%;gap:16px;padding:0;font-size:13px;line-height:1.5}
+  .dppanel .dpbox{margin-top:5px}.dppanel .dpmetrics{padding:12px 0 10px}.dppanel .dpvalue{font-size:20px}
+  .dptitle{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:8px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;font-weight:500}
+  .dptitleLabel{display:inline-flex;align-items:center;gap:6px;min-width:0}.dptitleValue{font-variant-numeric:tabular-nums;white-space:nowrap}.dptitleRule{margin-bottom:10px;border-top:.5px solid var(--dsw-alias-border-l2)}
+  @position-try --dsh-pilot-cost-window{position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:calc(anchor(top) + 8px);left:12px;right:12px;margin:0;align-self:safe end;justify-self:safe end}
+  @position-try --dsh-pilot-cost-opposite{top:calc(anchor(bottom) + 8px);bottom:12px;align-self:start}
+  @position-try --dsh-pilot-cost-wide-opposite{top:calc(anchor(bottom) + 8px);bottom:12px;left:12px;right:12px;align-self:start;justify-self:safe end}
+  @position-try --dsh-pilot-cost-tall{position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:12px;left:anchor(left);right:12px;margin:0;align-self:safe start;justify-self:start}
+  @position-try --dsh-pilot-cost-viewport{position-area:none;inset:max(12px,var(--dsh-frame-overlay-top,12px)) 12px 12px;margin:0;align-self:safe start;justify-self:safe end}
+  .dp0 .dpmini{font-size:12px;margin:12px 0}.dp0 .dpok{color:var(--dsw-alias-state-success-primary)}
   @media(max-width:540px){.dp0 .dpbox{padding:0 11px}.dp0 .dpmetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dprow{flex-wrap:wrap}.dp0 .dpalert{flex-wrap:nowrap}.dp0 .dpalert time{display:none}.dp0 .dpinput{width:96px}.dp0 .dpname{flex-wrap:wrap}}
   `
   // DSH 0.3.0-rc.2 browser module. React and all interactive atoms come from the host.
   window.__ModuleLoader__.load({
     id: 'dsh-pilot',
     factory: (require) => {
-      const { createElement: h, useState, useEffect, useRef } = require('react')
+      const { createElement: h, useState, useEffect, useId, useRef } = require('react')
+      const { createPortal } = require('react-dom')
       const {
         Switch,
         Button,
         Input,
         Menu,
-        Modal,
+        useDismissOnOutsidePointer,
         IconChevronDownOutlineRegular: ChevronDown,
         IconGaugeOutlineRegular: Gauge,
         IconWarningOutlineRegular: Warning,
@@ -102,6 +113,36 @@
           }
         }, [id])
         return [data?.id === id ? data.d : null, error, read]
+      }
+      function useCostDialog() {
+        const [open, setOpen] = useState(false)
+        const rootRef = useRef(null)
+        const panelRef = useRef(null)
+        const id = useId().replace(/[^\w-]/g, '')
+        const anchorName = '--dsh-pilot-cost-' + id
+        const panelId = 'dsh-pilot-cost-panel-' + id
+        useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
+        useEffect(() => {
+          if (!open) return
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setOpen(false)
+          }
+          const onClick = (event) => {
+            if (
+              event.target instanceof Node &&
+              rootRef.current?.contains(event.target) !== true &&
+              panelRef.current?.contains(event.target) !== true
+            )
+              setOpen(false)
+          }
+          document.addEventListener('keydown', onKeyDown)
+          document.addEventListener('click', onClick, true)
+          return () => {
+            document.removeEventListener('keydown', onKeyDown)
+            document.removeEventListener('click', onClick, true)
+          }
+        }, [open, setOpen])
+        return { open, setOpen, rootRef, panelRef, anchorName, panelId }
       }
       function group(title, extra, ...items) {
         return h('section', null, cls('dphead', h('h3', null, title), extra), cls('dpbox', ...items))
@@ -360,7 +401,7 @@
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.5')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.6')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
@@ -497,14 +538,14 @@
       }
       function Dock({ sessionId }) {
         const [d, error] = usePilot(sessionId),
-          [open, show] = useState(false)
+          { open, setOpen, rootRef, panelRef, anchorName, panelId } = useCostDialog()
         if (!d?.session)
           return error ? h('span', { className: 'dppill dpwarn', title: error }, '成本暂不可用') : null
         const a = d.alerts[0],
           urgent = a && d.now - a.at < 120000
         return h(
           'span',
-          null,
+          { ref: rootRef, style: { anchorName } },
           h(
             'button',
             {
@@ -512,7 +553,10 @@
               className: 'dppill' + (urgent ? ' dpwarn' : ''),
               title: error || a?.text || '查看当前会话成本',
               'aria-label': '智能成本管家 · 当前会话',
-              onClick: () => show(true),
+              'aria-haspopup': 'dialog',
+              'aria-controls': panelId,
+              'aria-expanded': open,
+              onClick: () => setOpen((shown) => !shown),
             },
             h(urgent ? Warning : CostCoin, { size: 14 }),
             d.queued
@@ -524,24 +568,33 @@
                   : '成本',
           ),
           open &&
-            h(
-              Modal,
-              {
-                open,
-                title: '智能成本管家',
-                closeLabel: '关闭',
-                onClose: () => show(false),
-                className: 'dpmodal',
-                contentClassName: 'dpscroll',
-              },
-              cls(
-                'dp0',
-                h(Report, { d }),
-                h(Alerts, { d }),
-                h(Estimate, { d }),
-                h(History, { d }),
-                cls('dpdim', error || d.fault || '可在「设置 → 智能成本管家」调整全局预算和并发策略。'),
+            createPortal(
+              h(
+                'div',
+                {
+                  id: panelId,
+                  ref: panelRef,
+                  role: 'dialog',
+                  'aria-label': '智能成本管家',
+                  className: 'dppanel',
+                  style: { positionAnchor: anchorName },
+                },
+                cls(
+                  'dptitle',
+                  cls('dptitleLabel', h(CostCoin, { size: 14 }), '智能成本管家'),
+                  cls('dptitleValue', cost(d.session)),
+                ),
+                cls('dptitleRule'),
+                cls(
+                  'dp0',
+                  h(Report, { d }),
+                  h(Alerts, { d }),
+                  h(Estimate, { d }),
+                  h(History, { d }),
+                  cls('dpdim', error || d.fault || '可在「设置 → 智能成本管家」调整全局预算和并发策略。'),
+                ),
               ),
+              document.body,
             ),
         )
       }
