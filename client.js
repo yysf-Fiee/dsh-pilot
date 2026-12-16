@@ -8,11 +8,11 @@
   .dprow{padding:14px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}.dprow:last-child{border:none}.dprow>div:first-child{min-width:0}.dprow>span{flex-shrink:0}.dp0 .dpinput{width:112px}.dp0 .dpinput input{text-align:right;font-variant-numeric:tabular-nums}.dp0 .dpwide{width:min(430px,100%)}.dp0 .dpwide input{width:100%}
   .dp0 .dpcontrol{box-sizing:border-box;height:36px;padding:0 14px;border:.5px solid transparent;border-radius:var(--dsw-radius-md);background-color:transparent;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsh-button-outline-color,var(--dsw-alias-border-l3));color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
   .dp0 .dpcontrol:focus-within{border-color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-state-business-primary)}
-  .dp0 .dpselect{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 18px center,right 13px center;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
-  .dp0 .dpselect option{background-color:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
-  .dp0 .dpselect:focus-visible{outline:none}
-  .dp0 .dpcontrol:has(input:disabled),.dp0 .dpselect:disabled{opacity:.4;cursor:not-allowed}
+  .dp0 .dpselector{display:inline-flex;align-items:center;gap:12px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-bg-layer-1));font:inherit;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer;white-space:nowrap}
+  .dp0 .dpchevron{flex:none}
+  .dp0 .dpcontrol:has(input:disabled),.dp0 .dpselector:disabled{opacity:.4;cursor:not-allowed}
   @media(hover:hover){.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):hover{background-color:var(--dsw-alias-interactive-bg-hover)}.dp0 .dpcontrol:not(:disabled):not(:has(input:disabled)):active{background-color:var(--dsw-alias-interactive-bg-active)}}
+  @media(hover:hover){.dp0 .dpselector:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
   .dpmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:16px 0 12px}.dpvalue{font-size:clamp(16px,2.1vw,22px);font-weight:550;letter-spacing:-.4px;margin-top:4px;line-height:1.3}
   .dpbar{height:6px;display:flex;overflow:hidden;border-radius:20px;gap:2px;background:var(--dsw-alias-interactive-bg-hover)}.dpbar i{display:block;border-radius:20px}.dplegend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0 14px;color:var(--dsw-alias-label-secondary);font-size:12px}.dplegend i{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px}
   .dp0 .dpwarn,.dppill.dpwarn{color:var(--dsw-alias-state-warn-label)}.dp0 .dperr{color:var(--dsw-alias-state-error-primary)}.dpalert{font-size:13px;line-height:20px;align-items:flex-start;justify-content:flex-start;gap:8px;padding:11px 0}.dpalert svg{flex-shrink:0;margin-top:2px}.dpalert time{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:auto;white-space:nowrap}
@@ -30,7 +30,9 @@
         Switch,
         Button,
         Input,
+        Menu,
         Modal,
+        IconChevronDownOutlineRegular: ChevronDown,
         IconGaugeOutlineRegular: Gauge,
         IconWarningOutlineRegular: Warning,
       } = require('@deepseek-ai/dsh-client-ui-primitives/client')
@@ -41,6 +43,11 @@
         x === null ? '未定价' : x > 0 && x < 0.0001 ? '<¥0.0001' : '¥' + x.toFixed(x < 1 ? 4 : 2)
       const clock = (t) => new Date(t + 28800000).toISOString().slice(11, 16)
       const stamp = (t) => new Date(t + 28800000).toISOString().slice(0, 16).replace('T', ' ')
+      const periodOptions = [
+        { id: 'auto', label: '自动' },
+        { id: 'peak', label: '固定高峰' },
+        { id: 'off', label: '固定空闲' },
+      ]
       const cost = (t) =>
         !t.calls ? '—' : t.unknown === t.calls ? '未定价' : money(t.cost) + (t.unknown ? ' +' : '')
       const endpoint = (id, refresh) => {
@@ -101,6 +108,36 @@
       }
       function row(title, hint, field) {
         return cls('dprow', h('div', null, title, hint && h('small', null, hint)), field)
+      }
+      function PeriodSelect({ value, onChange, disabled }) {
+        const [open, setOpen] = useState(false)
+        const current = periodOptions.find((item) => item.id === value) || periodOptions[0]
+        return h(Menu, {
+          open,
+          onClose: () => setOpen(false),
+          items: periodOptions,
+          selectedId: value,
+          onSelect: (id) => {
+            onChange(id)
+            setOpen(false)
+          },
+          align: 'end',
+          portal: true,
+          anchor: h(
+            'button',
+            {
+              type: 'button',
+              className: 'dpselector',
+              disabled,
+              'aria-label': '计价时段，当前：' + current.label,
+              'aria-haspopup': 'menu',
+              'aria-expanded': open,
+              onClick: () => setOpen((shown) => !shown),
+            },
+            current.label,
+            h(ChevronDown, { className: 'dpchevron' }),
+          ),
+        })
       }
       function Report({ d }) {
         const t = d.session || d.today,
@@ -303,7 +340,7 @@
         return h(
           'form',
           { className: 'dp0', onSubmit: save },
-          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.2')),
+          cls('dphead', h('h2', null, '智能成本管家'), cls('dpdim', 'DSH Pilot · 0.2.3')),
           (error || d.fault) && cls('dperr', error || d.fault),
           h(Report, { d }),
           h(Alerts, { d }),
@@ -369,18 +406,11 @@
             row(
               '计价时段',
               '按北京时间计算，周一至周五 9–12 时、14–18 时为高峰，额外空闲日期除外。',
-              h(
-                'select',
-                {
-                  'aria-label': '计价时段',
-                  className: 'dpcontrol dpselect',
-                  value: c.period,
-                  onChange: (e) => change('period', e.target.value),
-                },
-                ...['auto', 'peak', 'off'].map((k, i) =>
-                  h('option', { key: k, value: k }, ['自动', '固定高峰', '固定空闲'][i]),
-                ),
-              ),
+              h(PeriodSelect, {
+                value: c.period,
+                disabled: saving,
+                onChange: (value) => change('period', value),
+              }),
             ),
             c.period === 'auto' &&
               h(
